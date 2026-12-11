@@ -10,6 +10,9 @@ public sealed record EffectiveSshSettings(
     string? UserName,
     CredentialReference? VaultCredential)
 {
+    /// <summary>True when the user name and credential come from the user's own sign in, not the shared one.</summary>
+    public bool PersonalSignIn { get; init; }
+
     public string DisplayTarget
     {
         get

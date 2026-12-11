@@ -20,25 +20,35 @@ public sealed class DialogService : IDialogService
 
     private IReadOnlyCollection<CredentialSource> EnabledSources() => _plugins.CredentialProviders.Select(p => p.Source).ToList();
 
-    public bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null)
+    public bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null)
     {
-        var vm = EntryEditorViewModel.ForEntry(entry, isNew, EnabledSources());
+        var canEditShared = personal?.CanEditShared ?? true;
+        var vm = EntryEditorViewModel.ForEntry(entry, isNew, EnabledSources(), personal?.SignIn, canEditShared, personal?.SharedStore ?? false);
         vm.KnownVaults = knownVaults;
         vm.InheritedColour = inheritedColour;
+        if (!canEditShared) vm.MarkViewOnly(entry.Name);
         var window = new EntryEditorWindow { DataContext = vm, Owner = Owner };
         if (window.ShowDialog() != true) return false;
-        vm.ApplyTo(entry);
+        if (canEditShared) vm.ApplyTo(entry);
+        if (personal is not null) personal.SignIn = vm.BuildPersonalSignIn();
         return true;
     }
 
-    public bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null)
+    public bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null)
     {
-        var vm = EntryEditorViewModel.ForFolder(folder, isNew, EnabledSources());
+        var canEditShared = personal?.CanEditShared ?? true;
+        var vm = EntryEditorViewModel.ForFolder(folder, isNew, EnabledSources(), personal?.SignIn, personal?.SshSignIn, canEditShared, personal?.SharedStore ?? false);
         vm.KnownVaults = knownVaults;
         vm.InheritedColour = inheritedColour;
+        if (!canEditShared) vm.MarkViewOnly(folder.Name);
         var window = new EntryEditorWindow { DataContext = vm, Owner = Owner };
         if (window.ShowDialog() != true) return false;
-        vm.ApplyTo(folder);
+        if (canEditShared) vm.ApplyTo(folder);
+        if (personal is not null)
+        {
+            personal.SignIn = vm.BuildPersonalSignIn();
+            personal.SshSignIn = vm.BuildPersonalSshSignIn();
+        }
         return true;
     }
 

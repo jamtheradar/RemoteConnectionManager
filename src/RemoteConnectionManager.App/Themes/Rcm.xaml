@@ -32,6 +32,8 @@
     <SolidColorBrush x:Key="Icon.Subscription"   Color="#f2c94c" />
     <SolidColorBrush x:Key="Icon.ResourceGroup"  Color="#a78bfa" />
     <SolidColorBrush x:Key="Icon.Secret"         Color="#f0a030" />
+    <!-- Password generator: its own colour and a shuffle glyph, so it is not mistaken for Key Vault's key. -->
+    <SolidColorBrush x:Key="Icon.Generator"      Color="#f472b6" />
     <SolidColorBrush x:Key="Icon.Key"            Color="#f2c94c" />
     <SolidColorBrush x:Key="Icon.Certificate"    Color="#3fb950" />
     <SolidColorBrush x:Key="Icon.Dashboard"      Color="#6cb2f5" />

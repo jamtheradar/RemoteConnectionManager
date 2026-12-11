@@ -125,6 +125,72 @@ public sealed partial class EntryEditorViewModel : ObservableObject
     // Session log (terminal, SSH, telnet, folders): null = inherit
     [ObservableProperty] private bool? _sessionLogging;
 
+    // The user's own sign in. Saved to their profile, never the shared tree.
+    /// <summary>
+    /// An RDP, SSH or telnet entry's own sign in, or a folder's sign in for its RDP entries.
+    /// Null for other entry types.
+    /// </summary>
+    public PersonalSignInViewModel? MySignIn { get; private set; }
+    /// <summary>Folders only: the sign in for the SSH and telnet entries in the folder.</summary>
+    public PersonalSignInViewModel? MySshSignIn { get; private set; }
+
+    public bool ShowPersonalSignIn => MySignIn is not null;
+    public bool ShowPersonalSshSignIn => MySshSignIn is not null;
+
+    /// <summary>The heading of the box: a folder's sign ins pass down to what is inside.</summary>
+    public string PersonalHeading => IsFolder ? "Your own sign in for this folder (only you)" : "Your own sign in (only you)";
+
+    /// <summary>False when the user can only view the entry: the shared parts are read only, their own sign in is not.</summary>
+    public bool CanEditShared { get; init; } = true;
+
+    /// <summary>True for the SQL back end, where the connections are shared with colleagues.</summary>
+    public bool SharedStore { get; init; }
+
+    /// <summary>The line at the top that says who sees what is saved here.</summary>
+    public string SharedBanner
+    {
+        get
+        {
+            var thing = IsFolder ? "this folder" : "this entry";
+            return (SharedStore, CanEditShared, ShowPersonalSignIn) switch
+            {
+                (true, false, _) => $"View only. These settings are shared and you do not have Edit on {thing}. You can still set your own sign in at the bottom; it is saved for you only.",
+                (true, true, true) => $"Shared: everything on this form is saved to the shared database, and everyone who can see {thing} gets it. The exception is Your own sign in at the bottom, which is saved for you only.",
+                (true, true, false) => $"Shared: everything on this form is saved to the shared database, and everyone who can see {thing} gets it.",
+                (false, _, true) => "Saved to the connections file, so anyone who opens the same file gets these settings. The exception is Your own sign in at the bottom, which is saved in your own settings.",
+                _ => "Saved to the connections file, so anyone who opens the same file gets these settings.",
+            };
+        }
+    }
+
+    /// <summary>Shown under the shared RDP (or entry) sign in when the user's own sign in replaces it for them.</summary>
+    public string SharedSignInNote => MySignIn is { Use: true }
+        ? IsFolder
+            ? "You have your own sign in for RDP entries in this folder (below), so for you it replaces the user name, domain and credential set here. Colleagues still use these."
+            : "You have your own sign in below, so for you it replaces the user name, domain and credential set here. Colleagues still use these."
+        : string.Empty;
+
+    /// <summary>Shown under a folder's shared SSH and telnet defaults when the user's own sign in replaces them.</summary>
+    public string SharedSshSignInNote => MySshSignIn is { Use: true }
+        ? "You have your own sign in for SSH and telnet entries in this folder (below), so for you it replaces the user name and Send password set here. Colleagues still use these."
+        : string.Empty;
+
+    /// <summary>Where the user's own sign in is kept, and for a folder how it passes down.</summary>
+    public string PersonalStorageNote => (SharedStore
+            ? "Saved to your own profile in the database, not to the shared settings. Colleagues never see it and keep using the shared sign in above."
+            : "Saved in your own settings on this PC, not in the connections file. Anyone else who opens the file keeps using the sign in above.")
+        + (IsFolder ? " It applies to entries in this folder and the folders inside it; your own sign in on an entry or a nearer folder wins." : string.Empty);
+
+    /// <summary>The window's title in View only mode.</summary>
+    public void MarkViewOnly(string name) => WindowTitle = $"View: {name} (shared settings are read only)";
+
+    private void AttachPersonal(PersonalSignInViewModel? mine, string noteProperty)
+    {
+        if (mine is null) return;
+        mine.Credential.KnownVaults = KnownVaults;
+        mine.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PersonalSignInViewModel.Use)) OnPropertyChanged(noteProperty); };
+    }
+
     [ObservableProperty] private string _validationMessage = string.Empty;
 
     public bool IsFolder { get; private init; }
@@ -196,7 +262,13 @@ public sealed partial class EntryEditorViewModel : ObservableObject
     public IReadOnlyList<string> KnownVaults
     {
         get => _knownVaults;
-        set { _knownVaults = value; SshCredential.KnownVaults = value; }
+        set
+        {
+            _knownVaults = value;
+            SshCredential.KnownVaults = value;
+            if (MySignIn is not null) MySignIn.Credential.KnownVaults = value;
+            if (MySshSignIn is not null) MySshSignIn.Credential.KnownVaults = value;
+        }
     }
     private IReadOnlyList<string> _knownVaults = Array.Empty<string>();
 
@@ -274,11 +346,18 @@ public sealed partial class EntryEditorViewModel : ObservableObject
 
     private List<string>? BuildWatchedServices() => ServiceFilter.ParseList(WatchedServices) is { Count: > 0 } list ? list : null;
 
-    public static EntryEditorViewModel ForFolder(ConnectionFolder folder, bool isNew, IReadOnlyCollection<CredentialSource>? enabledSources = null)
+    /// <param name="personalSignIn">The user's own sign in for RDP entries in the folder, or null.</param>
+    /// <param name="personalSshSignIn">The user's own sign in for SSH and telnet entries in the folder, or null.</param>
+    /// <param name="canEditShared">False opens the shared settings read only.</param>
+    /// <param name="sharedStore">True for the SQL back end.</param>
+    public static EntryEditorViewModel ForFolder(ConnectionFolder folder, bool isNew, IReadOnlyCollection<CredentialSource>? enabledSources = null,
+        PersonalSignIn? personalSignIn = null, PersonalSignIn? personalSshSignIn = null, bool canEditShared = true, bool sharedStore = false)
     {
         var d = folder.Defaults;
         var vm = new EntryEditorViewModel
         {
+            CanEditShared = canEditShared,
+            SharedStore = sharedStore,
             IsFolder = true,
             WindowTitle = isNew ? "New folder" : $"Edit folder: {folder.Name}",
             Name = folder.Name,
@@ -298,15 +377,27 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         vm.SshCredential.Load(d.SshCredential, enabledSources);
         vm.SessionLogging = d.SessionLogging;
         vm.IconColour = d.IconColour ?? string.Empty;
+        vm.MySignIn = new PersonalSignInViewModel(isRdp: true, onFolder: true);
+        vm.MySignIn.Load(personalSignIn, enabledSources);
+        vm.AttachPersonal(vm.MySignIn, nameof(SharedSignInNote));
+        vm.MySshSignIn = new PersonalSignInViewModel(isRdp: false, onFolder: true);
+        vm.MySshSignIn.Load(personalSshSignIn, enabledSources);
+        vm.AttachPersonal(vm.MySshSignIn, nameof(SharedSshSignInNote));
         return vm;
     }
 
     partial void OnOpenInChanged(WebOpenMode value) => OnPropertyChanged(nameof(SelectedOpenIn));
 
-    public static EntryEditorViewModel ForEntry(ConnectionEntry entry, bool isNew, IReadOnlyCollection<CredentialSource>? enabledSources = null)
+    /// <param name="personalSignIn">The user's own sign in on this entry, or null when they have none.</param>
+    /// <param name="canEditShared">False opens the shared settings read only.</param>
+    /// <param name="sharedStore">True for the SQL back end.</param>
+    public static EntryEditorViewModel ForEntry(ConnectionEntry entry, bool isNew, IReadOnlyCollection<CredentialSource>? enabledSources = null,
+        PersonalSignIn? personalSignIn = null, bool canEditShared = true, bool sharedStore = false)
     {
         var vm = new EntryEditorViewModel
         {
+            CanEditShared = canEditShared,
+            SharedStore = sharedStore,
             IsRdp = entry is RdpConnection,
             IsTerminal = entry is TerminalConnection,
             IsKeyVault = entry is KeyVaultConnection,
@@ -375,11 +466,37 @@ public sealed partial class EntryEditorViewModel : ObservableObject
                 vm.StorageContainer = storage.Container ?? string.Empty;
                 break;
         }
+        if (entry is RdpConnection or SshConnection)
+        {
+            vm.MySignIn = new PersonalSignInViewModel(isRdp: entry is RdpConnection, onFolder: false);
+            vm.MySignIn.Load(personalSignIn, enabledSources);
+            vm.AttachPersonal(vm.MySignIn, nameof(SharedSignInNote));
+        }
         return vm;
+    }
+
+    /// <summary>The user's own sign in as entered (an entry's, or a folder's for RDP entries), or null when it is off.</summary>
+    public PersonalSignIn? BuildPersonalSignIn() => MySignIn?.Build();
+
+    /// <summary>Folders: the user's own sign in for SSH and telnet entries, or null when it is off.</summary>
+    public PersonalSignIn? BuildPersonalSshSignIn() => MySshSignIn?.Build();
+
+    /// <summary>A problem with the user's own sign ins, or null.</summary>
+    private string? PersonalProblem()
+    {
+        // Remote Credential Guard only matters for RDP; on an SSH entry the protection fields are not shown.
+        var protection = IsRdp || IsFolder ? SelectedProtection.Value : null;
+        return MySignIn?.Problem(protection) ?? MySshSignIn?.Problem(null);
     }
 
     public bool Validate()
     {
+        if (!CanEditShared)
+        {
+            // Only the user's own sign in can change here.
+            ValidationMessage = PersonalProblem() ?? string.Empty;
+            return ValidationMessage.Length == 0;
+        }
         if (string.IsNullOrWhiteSpace(Name)) { ValidationMessage = "Name is required."; return false; }
         if (!string.IsNullOrWhiteSpace(IconColour) && IconColours.Normalise(IconColour) is null)
         { ValidationMessage = "Icon colour must be a hex colour such as #F85149, or blank to inherit."; return false; }
@@ -417,6 +534,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         if (IsStorage && !string.IsNullOrWhiteSpace(StorageContainer) && Storage.BlobPaths.ValidateContainerName(StorageContainer.Trim()) is { } containerProblem
             && StorageContainer.Trim() is not ("$root" or "$web" or "$logs"))
         { ValidationMessage = containerProblem; return false; }
+        if (PersonalProblem() is { } personalProblem) { ValidationMessage = personalProblem; return false; }
         ValidationMessage = string.Empty;
         return true;
     }

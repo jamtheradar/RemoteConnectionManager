@@ -30,6 +30,8 @@ public sealed record EffectiveRdpSettings(
     public GatewayUsage Gateway { get; init; } = GatewayUsage.Never;
     /// <summary>Connect even when the server certificate cannot be verified, without asking (AuthenticationLevel 0).</summary>
     public bool IgnoreCertificateErrors { get; init; }
+    /// <summary>True when the user name, domain and credential come from the user's own sign in, not the shared one.</summary>
+    public bool PersonalSignIn { get; init; }
 
     public bool UsesGateway => Gateway != GatewayUsage.Never && !string.IsNullOrWhiteSpace(GatewayHost);
 

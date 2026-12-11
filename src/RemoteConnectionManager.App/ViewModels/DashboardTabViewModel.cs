@@ -55,6 +55,9 @@ public sealed partial class DashboardTabViewModel : TabViewModelBase
 
     public override bool CanClose => false;
 
+    /// <summary>Added to sign in rows when the user's own sign in replaces the shared one.</summary>
+    private const string YourOwnSignIn = " (your own sign in, only you)";
+
     public DashboardTabViewModel(ShellViewModel shell)
     {
         _shell = shell;
@@ -118,6 +121,14 @@ public sealed partial class DashboardTabViewModel : TabViewModelBase
             if (d.SessionLogging is { } logging) rows.Add(new("Session logs", logging ? "On" : "Off"));
             if (_shell.AccessTextFor(folder) is { } access) rows.Add(new("Your access", access));
             if (_shell.PersonalWatchText(folder.Id) is { } mine) rows.Add(new("My watched services", mine));
+            var (myRdp, mySsh) = _shell.PersonalFolderSignIns(folder.Id);
+            if (myRdp is not null)
+                rows.Add(new("My sign in (RDP)", DescribeCredential(myRdp.Credential is { Source: not CredentialSource.Windows } c ? c : null,
+                    myRdp.UserName is null ? null : CredentialNames.Display(myRdp.UserName, myRdp.Domain ?? d.Domain)) + ", only you"));
+            if (mySsh is not null)
+                rows.Add(new("My sign in (SSH and telnet)", (mySsh.UserName ?? "Windows user name") + ", "
+                    + (mySsh.Credential is { Source: not CredentialSource.Windows } sc ? "password from " + _shell.DescribeCredential(sc) : "password typed at the prompt")
+                    + ", only you"));
             Properties = rows;
             return;
         }
@@ -137,9 +148,10 @@ public sealed partial class DashboardTabViewModel : TabViewModelBase
                 Properties = new[]
                 {
                     new PropertyRow("Host", s.DisplayTarget),
-                    new PropertyRow("Sign in as", s.Protection == CredentialProtection.RemoteCredentialGuard
+                    new PropertyRow("Sign in as", (s.Protection == CredentialProtection.RemoteCredentialGuard
                         ? "Logged on user"
-                        : DescribeCredential(s.VaultCredential, s.UserName is null ? null : CredentialNames.Display(s.UserName, s.Domain))),
+                        : DescribeCredential(s.VaultCredential, s.UserName is null ? null : CredentialNames.Display(s.UserName, s.Domain)))
+                        + (s.PersonalSignIn ? YourOwnSignIn : string.Empty)),
                     new PropertyRow("Protection", DescribeProtection(s.Protection) + (s.ConflictWarning is { } warn ? $". {warn}" : string.Empty)),
                     new PropertyRow("RD Gateway", s.UsesGateway
                         ? s.GatewayHost + (s.Gateway == GatewayUsage.BypassLocal ? " (not for local addresses)" : string.Empty)
@@ -231,8 +243,10 @@ public sealed partial class DashboardTabViewModel : TabViewModelBase
                 {
                     new("Target", s.DisplayTarget),
                     new("Protocol", telnet ? "Telnet (not encrypted)" : "SSH, Windows OpenSSH client"),
-                    new("User name", s.UserName ?? (telnet ? "typed at the device prompt" : $"{Environment.UserName} (Windows user)")),
-                    new("Send password", s.VaultCredential is { } c ? _shell.DescribeCredential(c) : "No vault credential: type it at the prompt"),
+                    new("User name", (s.UserName ?? (telnet ? "typed at the device prompt" : $"{Environment.UserName} (Windows user)"))
+                        + (s.PersonalSignIn ? YourOwnSignIn : string.Empty)),
+                    new("Send password", (s.VaultCredential is { } c ? _shell.DescribeCredential(c) : "No vault credential: type it at the prompt")
+                        + (s.PersonalSignIn ? YourOwnSignIn : string.Empty)),
                 };
                 if (!telnet)
                 {

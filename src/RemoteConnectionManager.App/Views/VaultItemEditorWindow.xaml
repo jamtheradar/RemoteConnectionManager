@@ -54,8 +54,8 @@
                 </Grid.RowDefinitions>
                 <StackPanel>
                     <TextBlock Style="{StaticResource TopLabel}" Text="Value" />
-                    <Button x:Name="GenerateButton" Style="{StaticResource IconButton}" Content="&#xE72E;" HorizontalAlignment="Left" Margin="-8,4,0,0"
-                            Foreground="{StaticResource Icon.Secret}" ToolTip="Generate a password" AutomationProperties.Name="Generate a password"
+                    <Button x:Name="GenerateButton" Style="{StaticResource IconButton}" Content="&#xE8B1;" HorizontalAlignment="Left" Margin="-8,4,0,0"
+                            Foreground="{StaticResource Icon.Generator}" ToolTip="Generate a password" AutomationProperties.Name="Generate a password"
                             Click="Generate_Click" />
                 </StackPanel>
                 <TextBox Grid.Column="1" Style="{StaticResource Field}" x:Name="ValueBox" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"

@@ -3,14 +3,30 @@ using RemoteConnectionManager.Core.Services;
 
 namespace RemoteConnectionManager.App.Services;
 
+/// <summary>
+/// What the entry editor needs for the user's own sign in, and what it hands back. When
+/// <see cref="CanEditShared"/> is false the shared settings open read only and only <see cref="SignIn"/> can change.
+/// </summary>
+public sealed class PersonalSignInEdit
+{
+    /// <summary>An entry's own sign in, or a folder's sign in for its RDP entries.</summary>
+    public PersonalSignIn? SignIn { get; set; }
+    /// <summary>Folders only: the sign in for their SSH and telnet entries.</summary>
+    public PersonalSignIn? SshSignIn { get; set; }
+    public bool CanEditShared { get; init; } = true;
+    /// <summary>True for the SQL back end, where the connections are shared with colleagues.</summary>
+    public bool SharedStore { get; init; }
+}
+
 /// <summary>Windows the view models need to open. Implemented by the App so view models stay testable.</summary>
 public interface IDialogService
 {
     /// <summary>Edits the entry in place. Returns false when the user cancels (the entry is left untouched).</summary>
     /// <param name="knownVaults">Vault addresses offered when choosing a Key Vault credential.</param>
     /// <param name="inheritedColour">The icon colour the folders above pass down, so the editor can preview it.</param>
-    bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null);
-    bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null);
+    /// <param name="personal">The user's own sign in (RDP, SSH and telnet): in, their current one; out, what they saved. Null skips it.</param>
+    bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null);
+    bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null);
     bool EditSettings(AppSettings settings);
     /// <summary>The user's own watched services for an entry or folder. Null when cancelled.</summary>
     PersonalEntrySettings? EditPersonalWatchList(string targetName, IReadOnlyList<string> sharedList, PersonalEntrySettings current, bool followsUser);

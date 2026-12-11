@@ -5,6 +5,16 @@ All notable changes to Remote Connection Manager are listed here. Each release o
 
 ## [Unreleased]
 
+### Added
+- Your own sign in on RDP, SSH and telnet entries. In the entry editor, tick "Use my own sign in for this entry" at the bottom and set your user name, domain (RDP) and credential (Windows, Key Vault, 1Password or Credential Manager). It replaces the shared user name, domain and credential for you only, and is saved to your profile (the shared database, or your settings.json with a connections file), never to the shared entry. A blank user name means you, the logged on user, even when the shared entry names an account; a blank domain keeps the shared one. The dashboard marks sign in rows that use it.
+- Your own sign in on folders too, with one for the RDP entries in the folder and a separate one for its SSH and telnet entries. It applies to everything in the folder and the folders inside it. The nearest one wins: your own sign in on the entry, then on the nearest folder above, and any of yours beats the shared sign in wherever that is set. The folder's dashboard lists them.
+- Folders, and RDP, SSH and telnet entries, you can only view (no Edit) still open in the editor, with the shared settings read only, so you can set your own sign in.
+
+### Changed
+- The entry editor says at the top who gets what you save: everyone who can see the entry in the shared database, or anyone who opens the same connections file. When you have your own sign in, the shared sign in section says it is replaced for you.
+- The entry editor can be resized. Save and Cancel stay in view while the form scrolls, and the size you drag it to is kept until RCM closes.
+- The password generator has its own icon (a shuffle sign, in pink) so it is no longer confused with Key Vault's key.
+
 ## [0.5.0] - 2026-12-11
 
 ### Added

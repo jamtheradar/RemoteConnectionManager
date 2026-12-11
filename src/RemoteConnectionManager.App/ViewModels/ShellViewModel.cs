@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -196,6 +197,10 @@ public sealed partial class ShellViewModel : ObservableObject
 
     private PersonalEntrySettings? PersonalFor(Guid id) => _personal.GetValueOrDefault(id);
 
+    /// <summary>The user's own sign ins on a folder (for its RDP entries, and for its SSH and telnet entries), for the dashboard.</summary>
+    public (PersonalSignIn? Rdp, PersonalSignIn? Ssh) PersonalFolderSignIns(Guid folderId) =>
+        (PersonalFor(folderId)?.SignIn, PersonalFor(folderId)?.SshSignIn);
+
     /// <summary>"View", "Edit" or "Manage" on a folder in the shared database; null for a file.</summary>
     public string? AccessTextFor(ConnectionFolder folder) => IsSqlStore
         ? _store.AccessFor(folder.Id) switch
@@ -210,7 +215,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>Inherited settings for an RDP entry, including the user's own watched services.</summary>
     public EffectiveRdpSettings ResolveRdp(RdpConnection rdp) => SettingsResolver.Resolve(Document, rdp, PersonalFor);
 
-    public EffectiveSshSettings ResolveSsh(SshConnection ssh) => SettingsResolver.Resolve(Document, ssh);
+    public EffectiveSshSettings ResolveSsh(SshConnection ssh) => SettingsResolver.Resolve(Document, ssh, PersonalFor);
 
     /// <summary>Dashboard words for whether a terminal, SSH or telnet entry is logged, and where.</summary>
     public string SessionLoggingText(ConnectionEntry entry) =>
@@ -530,7 +535,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     private void OpenSsh(SshConnection ssh)
     {
-        var settings = SettingsResolver.Resolve(Document, ssh);
+        var settings = SettingsResolver.Resolve(Document, ssh, PersonalFor);
         if (string.IsNullOrWhiteSpace(settings.Host))
         {
             _dialogs.Error($"'{ssh.Name}' has no host.", "Connect");
@@ -886,10 +891,12 @@ public sealed partial class ShellViewModel : ObservableObject
     private void NewFolder()
     {
         var folder = new ConnectionFolder { Name = "New folder" };
-        if (!_dialogs.EditFolder(folder, isNew: true, KnownVaults(), ColourForNew())) return;
+        var personal = PersonalEditFor(folder, canEditShared: true);
+        if (!_dialogs.EditFolder(folder, isNew: true, KnownVaults(), ColourForNew(), personal)) return;
         var parent = TargetFolderForNew();
         if (parent is null) Document.Folders.Add(folder); else parent.Folders.Add(folder);
         SaveDocument(folder.Id);
+        SavePersonalSignIn(folder.Id, folder.Name, personal);
     }
 
     [RelayCommand(CanExecute = nameof(CanAddHere))]
@@ -918,10 +925,50 @@ public sealed partial class ShellViewModel : ObservableObject
 
     private void NewEntry(ConnectionEntry entry)
     {
-        if (!_dialogs.EditEntry(entry, isNew: true, KnownVaults(), ColourForNew())) return;
+        var personal = PersonalEditFor(entry, canEditShared: true);
+        if (!_dialogs.EditEntry(entry, isNew: true, KnownVaults(), ColourForNew(), personal)) return;
         var parent = TargetFolderForNew();
         if (parent is null) Document.Connections.Add(entry); else parent.Connections.Add(entry);
         SaveDocument(entry.Id);
+        SavePersonalSignIn(entry.Id, entry.Name, personal);
+    }
+
+    /// <summary>The user's own sign in for the editor, on entry types that have one; null for the rest.</summary>
+    private PersonalSignInEdit? PersonalEditFor(ConnectionEntry entry, bool canEditShared) => entry is RdpConnection or SshConnection
+        ? new PersonalSignInEdit { SignIn = PersonalFor(entry.Id)?.SignIn?.Clone(), CanEditShared = canEditShared, SharedStore = IsSqlStore }
+        : null;
+
+    /// <summary>A folder's own sign ins (for its RDP entries, and for its SSH and telnet entries) for the editor.</summary>
+    private PersonalSignInEdit PersonalEditFor(ConnectionFolder folder, bool canEditShared) => new()
+    {
+        SignIn = PersonalFor(folder.Id)?.SignIn?.Clone(),
+        SshSignIn = PersonalFor(folder.Id)?.SshSignIn?.Clone(),
+        CanEditShared = canEditShared,
+        SharedStore = IsSqlStore,
+    };
+
+    /// <summary>Stores the user's own sign ins on an entry or folder in their profile, when they changed. Colleagues are not affected.</summary>
+    private void SavePersonalSignIn(Guid id, string name, PersonalSignInEdit? edit)
+    {
+        if (edit is null) return;
+        var current = PersonalFor(id);
+        if (JsonSerializer.Serialize(current?.SignIn) == JsonSerializer.Serialize(edit.SignIn)
+            && JsonSerializer.Serialize(current?.SshSignIn) == JsonSerializer.Serialize(edit.SshSignIn)) return;
+        var updated = current?.Clone() ?? new PersonalEntrySettings();
+        updated.SignIn = edit.SignIn;
+        updated.SshSignIn = edit.SshSignIn;
+        try
+        {
+            _backend.Profile.SaveEntrySettings(id, updated);
+            _personal = _backend.Profile.LoadEntrySettings();
+            StatusText = edit.SignIn is null && edit.SshSignIn is null ? $"{name} now uses the shared sign in" : $"Saved your own sign in for {name}";
+            Dashboard.Refresh();
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Personal sign in not saved", ex);
+            _dialogs.Error($"Your own sign in was not saved.\n\n{ex.Message}", "Your own sign in");
+        }
     }
 
     /// <summary>New items land in the selected folder, or the folder of the selected entry.</summary>
@@ -936,11 +983,23 @@ public sealed partial class ShellViewModel : ObservableObject
     private void Edit()
     {
         if (SelectedNode is null) return;
-        var changed = SelectedNode.Folder is { } folder
-            ? _dialogs.EditFolder(folder, isNew: false, KnownVaults(), SelectedNode.Parent?.IconColour)
-            : _dialogs.EditEntry(SelectedNode.Entry!, isNew: false, KnownVaults(), SelectedNode.Parent?.IconColour);
-        if (!changed) return;
-        SaveDocument(SelectedNode.Entry?.Id ?? SelectedNode.Folder?.Id);
+        // Without Edit, folders and RDP and SSH entries still open, read only, so the user can set their own sign in.
+        if (SelectedNode.Folder is { } folder)
+        {
+            var canEditFolder = CanChange(folder);
+            var folderPersonal = PersonalEditFor(folder, canEditFolder);
+            if (!_dialogs.EditFolder(folder, isNew: false, KnownVaults(), SelectedNode.Parent?.IconColour, folderPersonal)) return;
+            if (canEditFolder) SaveDocument(folder.Id);
+            SavePersonalSignIn(folder.Id, folder.Name, folderPersonal);
+            return;
+        }
+
+        var entry = SelectedNode.Entry!;
+        var canEditShared = CanChange(ParentOfSelected);
+        var personal = PersonalEditFor(entry, canEditShared);
+        if (!_dialogs.EditEntry(entry, isNew: false, KnownVaults(), SelectedNode.Parent?.IconColour, personal)) return;
+        if (canEditShared) SaveDocument(entry.Id);
+        SavePersonalSignIn(entry.Id, entry.Name, personal);
     }
 
     [RelayCommand(CanExecute = nameof(CanDeleteSelected))]
@@ -1056,7 +1115,9 @@ public sealed partial class ShellViewModel : ObservableObject
         return list;
     }
 
-    private bool CanEditSelected() => SelectedNode is not null && CanChange(SelectedNode.Folder ?? ParentOfSelected);
+    /// <summary>Edit rights, or a folder or RDP or SSH entry, which opens read only so the user can still set their own sign in.</summary>
+    private bool CanEditSelected() => SelectedNode is not null
+        && (CanChange(SelectedNode.Folder ?? ParentOfSelected) || SelectedNode.Folder is not null || SelectedNode.Entry is RdpConnection or SshConnection);
 
     /// <summary>Deleting a folder changes it and the folder it sits in.</summary>
     private bool CanDeleteSelected() => SelectedNode is not null && CanChange(ParentOfSelected) && (SelectedNode.Folder is null || CanChange(SelectedNode.Folder));
@@ -1246,6 +1307,9 @@ public sealed partial class ShellViewModel : ObservableObject
         var current = PersonalFor(id) ?? new PersonalEntrySettings();
         var result = _dialogs.EditPersonalWatchList(name, shared, current, IsSqlStore);
         if (result is null) return;
+        // The watch list window does not touch the user's own sign ins.
+        result.SignIn = current.SignIn;
+        result.SshSignIn = current.SshSignIn;
         try
         {
             _backend.Profile.SaveEntrySettings(id, result);

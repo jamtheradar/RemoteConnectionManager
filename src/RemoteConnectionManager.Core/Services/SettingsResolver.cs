@@ -50,6 +50,19 @@ public static class SettingsResolver
 
         var watchList = MergeWatchList(watched, entry, chain, personal);
 
+        var domain = PickString(entry.Domain, d => d.Domain);
+        var userName = PickString(entry.UserName, d => d.UserName);
+
+        // The user's own sign in (the entry's, then the nearest folder's) replaces the shared user name and
+        // credential as a whole; a blank domain keeps the shared one.
+        var mine = PersonalSignInFor(entry, chain, personal, p => p.SignIn);
+        if (mine is not null)
+        {
+            userName = Trimmed(mine.UserName);
+            domain = Trimmed(mine.Domain) ?? domain;
+            vaultCredential = mine.Credential is { Source: not CredentialSource.Windows } c ? c.Clone() : null;
+        }
+
         var protection = Pick(entry.CredentialProtection, d => d.CredentialProtection) ?? CredentialProtection.None;
         var gatewayHost = PickString(entry.GatewayHost, d => d.GatewayHost)?.Trim();
         // A gateway host with no usage set means "always"; an explicit Never on the entry switches an inherited gateway off.
@@ -59,8 +72,8 @@ public static class SettingsResolver
         return new EffectiveRdpSettings(
             Host: entry.Host.Trim(),
             Port: Pick(entry.Port, d => d.Port) ?? EffectiveRdpSettings.DefaultPort,
-            Domain: PickString(entry.Domain, d => d.Domain),
-            UserName: PickString(entry.UserName, d => d.UserName),
+            Domain: domain,
+            UserName: userName,
             AdminSession: Pick(entry.AdminSession, d => d.AdminSession) ?? false,
             KeyboardPassThrough: Pick(entry.KeyboardPassThrough, d => d.KeyboardPassThrough) ?? true,
             RedirectClipboard: Pick(entry.RedirectClipboard, d => d.RedirectClipboard) ?? true,
@@ -72,12 +85,43 @@ public static class SettingsResolver
             Gateway = gateway,
             WatchedServices = watchList,
             IgnoreCertificateErrors = Pick(entry.IgnoreCertificateErrors, d => d.IgnoreCertificateErrors) ?? false,
+            PersonalSignIn = mine is not null,
         };
     }
 
-    /// <summary>User name and vault credential for an SSH or telnet entry: the entry, then the nearest folder, then the document.</summary>
-    public static EffectiveSshSettings Resolve(SshConnection entry, IReadOnlyList<ConnectionFolder> chain, ConnectionDefaults documentDefaults)
+    private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// The user's own sign in for an entry: the one on the entry itself, else the nearest folder's
+    /// (picked by <paramref name="fromFolder"/>, so RDP and SSH entries read different folder values).
+    /// Any personal sign in beats every shared setting, wherever each is set.
+    /// </summary>
+    private static PersonalSignIn? PersonalSignInFor(ConnectionEntry entry, IReadOnlyList<ConnectionFolder> chain,
+        Func<Guid, PersonalEntrySettings?>? personal, Func<PersonalEntrySettings, PersonalSignIn?> fromFolder)
     {
+        if (personal is null) return null;
+        if (personal(entry.Id)?.SignIn is { } own) return own;
+        for (var i = chain.Count - 1; i >= 0; i--)
+            if (personal(chain[i].Id) is { } p && fromFolder(p) is { } folderSignIn) return folderSignIn;
+        return null;
+    }
+
+    /// <summary>
+    /// User name and vault credential for an SSH or telnet entry: the user's own sign in when they set
+    /// one, else the entry, then the nearest folder, then the document.
+    /// </summary>
+    public static EffectiveSshSettings Resolve(SshConnection entry, IReadOnlyList<ConnectionFolder> chain, ConnectionDefaults documentDefaults,
+        Func<Guid, PersonalEntrySettings?>? personal = null)
+    {
+        if (PersonalSignInFor(entry, chain, personal, p => p.SshSignIn) is { } mine)
+            return new EffectiveSshSettings(
+                entry.Protocol,
+                entry.Host.Trim(),
+                entry.EffectivePort,
+                Trimmed(mine.UserName),
+                mine.Credential is { Source: not CredentialSource.Windows } c ? c.Clone() : null)
+            { PersonalSignIn = true };
+
         var folders = chain.Reverse().Select(f => f.Defaults).Append(documentDefaults).ToArray();
 
         var user = string.IsNullOrWhiteSpace(entry.UserName) ? null : entry.UserName.Trim();
@@ -98,8 +142,8 @@ public static class SettingsResolver
             credential is { Source: not CredentialSource.Windows } ? credential.Clone() : null);
     }
 
-    public static EffectiveSshSettings Resolve(ConnectionsDocument document, SshConnection entry) =>
-        Resolve(entry, document.ChainFor(entry), document.Defaults);
+    public static EffectiveSshSettings Resolve(ConnectionsDocument document, SshConnection entry, Func<Guid, PersonalEntrySettings?>? personal = null) =>
+        Resolve(entry, document.ChainFor(entry), document.Defaults, personal);
 
     /// <summary>
     /// Whether a terminal, SSH or telnet session is logged: the entry, then the nearest folder,
