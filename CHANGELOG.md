@@ -5,6 +5,8 @@ All notable changes to Remote Connection Manager are listed here. Each release o
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
 ### Added
 - Your own sign in on RDP, SSH and telnet entries. In the entry editor, tick "Use my own sign in for this entry" at the bottom and set your user name, domain (RDP) and credential (Windows, Key Vault, 1Password or Credential Manager). It replaces the shared user name, domain and credential for you only, and is saved to your profile (the shared database, or your settings.json with a connections file), never to the shared entry. A blank user name means you, the logged on user, even when the shared entry names an account; a blank domain keeps the shared one. The dashboard marks sign in rows that use it.
 - Your own sign in on folders too, with one for the RDP entries in the folder and a separate one for its SSH and telnet entries. It applies to everything in the folder and the folders inside it. The nearest one wins: your own sign in on the entry, then on the nearest folder above, and any of yours beats the shared sign in wherever that is set. The folder's dashboard lists them.
@@ -129,7 +131,8 @@ The first release.
   - Installs for the current user or for all users.
   - Needs the .NET 10 Desktop Runtime (x64).
 
-[Unreleased]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.3.0...v0.4.0
