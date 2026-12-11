@@ -9,7 +9,7 @@
     <RootNamespace>RemoteConnectionManager.Rdp</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Devolutions.MsRdpEx" Version="2026.10.26" />
+    <PackageReference Include="Devolutions.MsRdpEx" Version="2026.11.12" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\RemoteConnectionManager.Core\RemoteConnectionManager.Core.csproj" />

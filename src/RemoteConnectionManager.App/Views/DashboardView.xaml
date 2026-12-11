@@ -95,6 +95,12 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Margin="0,8,8,0" TextWrapping="Wrap" AutomationProperties.Name="Last started"
+                               ToolTip="When the Server service last started, which is boot time unless someone restarted that service"
+                               Visibility="{Binding LastStartedText, Converter={StaticResource StringToVis}}">
+                        <Run Text="Last started" Foreground="{StaticResource Chrome.TextMuted}" />
+                        <Run Text="{Binding LastStartedText, Mode=OneWay}" />
+                    </TextBlock>
                 </StackPanel>
             </Border>
 

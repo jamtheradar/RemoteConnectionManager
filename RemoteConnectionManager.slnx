@@ -7,6 +7,7 @@
     <Project Path="src/RemoteConnectionManager.Core/RemoteConnectionManager.Core.csproj" />
     <Project Path="src/RemoteConnectionManager.Data.SqlServer/RemoteConnectionManager.Data.SqlServer.csproj" />
     <Project Path="src/RemoteConnectionManager.KeyVault/RemoteConnectionManager.KeyVault.csproj" />
+    <Project Path="src/RemoteConnectionManager.Plugins.CredentialManager/RemoteConnectionManager.Plugins.CredentialManager.csproj" />
     <Project Path="src/RemoteConnectionManager.Plugins.OnePassword/RemoteConnectionManager.Plugins.OnePassword.csproj" />
     <Project Path="src/RemoteConnectionManager.Plugins.ServerChecks/RemoteConnectionManager.Plugins.ServerChecks.csproj" />
     <Project Path="src/RemoteConnectionManager.Plugins/RemoteConnectionManager.Plugins.csproj" />

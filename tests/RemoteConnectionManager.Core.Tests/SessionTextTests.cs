@@ -47,6 +47,16 @@ public class SessionTextTests
     }
 
     [Fact]
+    public void Last_started_shows_date_and_uptime()
+    {
+        var report = new SessionReport("srv", Now, [], new DateTimeOffset(2026, 11, 1, 4, 12, 0, Now.Offset));
+        Assert.Equal("1 Nov 04:12, up 5d 10h", SessionText.LastStarted(report, Now));
+        var lastYear = report with { LastStarted = new DateTimeOffset(2025, 12, 30, 22, 0, 0, Now.Offset) };
+        Assert.StartsWith("30 Dec 2025 22:00, up ", SessionText.LastStarted(lastYear, Now));
+        Assert.Equal(string.Empty, SessionText.LastStarted(new SessionReport("srv", Now, []), Now));
+    }
+
+    [Fact]
     public void Account_joins_domain_and_user()
     {
         Assert.Equal(@"SIVF0\jsmith", Session("Active").Account);

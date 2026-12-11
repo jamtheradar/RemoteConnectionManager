@@ -78,4 +78,5 @@ public sealed record UserSession(
     public string Account => string.IsNullOrEmpty(Domain) ? UserName : $"{Domain}\\{UserName}";
 }
 
-public sealed record SessionReport(string Host, DateTimeOffset ReadAt, IReadOnlyList<UserSession> Sessions);
+/// <param name="LastStarted">When the host last started, read alongside the sessions; null when it could not be read.</param>
+public sealed record SessionReport(string Host, DateTimeOffset ReadAt, IReadOnlyList<UserSession> Sessions, DateTimeOffset? LastStarted = null);

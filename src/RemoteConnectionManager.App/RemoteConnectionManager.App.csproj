@@ -27,13 +27,13 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Markdig" Version="1.6.0" />
     <!-- Website tabs. The Evergreen WebView2 runtime ships with Windows 11. -->
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.13" />
-    <PackageReference Include="Devolutions.MsRdpEx" Version="2026.10.26" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Devolutions.MsRdpEx" Version="2026.11.12" />
     <!-- Terminals: the Windows Terminal WPF renderer (managed wrapper plus the native
          Microsoft.Terminal.Control.dll under runtimes/win-x64) and a current conpty.dll. -->
     <PackageReference Include="Microsoft.Terminal.Wpf" Version="1.24.260303001" />
-    <PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.25.260930003" />
+    <PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.25.261109001" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources/rcm.ico" />
@@ -46,6 +46,7 @@
     <ProjectReference Include="..\RemoteConnectionManager.AppService\RemoteConnectionManager.AppService.csproj" />
     <ProjectReference Include="..\RemoteConnectionManager.Storage\RemoteConnectionManager.Storage.csproj" />
     <ProjectReference Include="..\RemoteConnectionManager.Plugins\RemoteConnectionManager.Plugins.csproj" />
+    <ProjectReference Include="..\RemoteConnectionManager.Plugins.CredentialManager\RemoteConnectionManager.Plugins.CredentialManager.csproj" />
     <ProjectReference Include="..\RemoteConnectionManager.Plugins.OnePassword\RemoteConnectionManager.Plugins.OnePassword.csproj" />
     <ProjectReference Include="..\RemoteConnectionManager.Plugins.ServerChecks\RemoteConnectionManager.Plugins.ServerChecks.csproj" />
   </ItemGroup>

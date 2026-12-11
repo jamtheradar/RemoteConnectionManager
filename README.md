@@ -38,6 +38,7 @@ Phases one to seven. See `docs/PLAN.md` for the plan, decisions and phases.
 | Signed builds | `build/publish.ps1` signs when given a certificate |
 | Plugins (built in, switch on or off in Settings) | Working |
 | RDP password from a 1Password item, unlocked in the 1Password app | Built, unit tested; needs the 1Password CLI to try for real |
+| RDP and Send password from a generic credential in Windows Credential Manager | Built, unit tested, read back from a real Credential Manager; not yet tried on a live RDP connect |
 | Check services and hardware stats for a host (WinRM, then DCOM), read only | Working, checked against this PC over DCOM |
 | SSH to switches, routers and Linux (Windows ssh.exe in a terminal tab), old algorithm switch | Working, checked locally; needs a real switch |
 | Telnet (built in client, no Windows feature needed) | Working, checked against a fake device |
@@ -213,6 +214,27 @@ dropped once it has been handed to the RDP control. Set up once:
 
 If op.exe is somewhere unusual, set its path in Settings.
 
+### Sign in from Windows Credential Manager
+
+Pick "Windows Credential Manager" as the credential and give the name of a generic credential (its
+"Internet or network address"). The box lists your generic credentials.
+
+```json
+"credential": { "source": "credentialManager", "credentialTarget": "rcm/clienta-admin" }
+```
+
+At connect time RCM reads the credential from your own Credential Manager. Its user name is used,
+or the entry's user name when it has none. Only the name is stored, so a shared connections database
+can point everyone at the same name while each person keeps their own password. Add one with:
+
+```
+cmdkey /generic:rcm/clienta-admin /user:CLIENTA\admin /pass
+```
+
+It must be a **generic** credential. Windows credentials (the kind Remote Desktop saves as
+`TERMSRV/host`) can only be read by Windows' own sign in code, not by apps. RCM says so if the name is
+saved as one.
+
 ### Check services and hardware stats
 
 Select an RDP entry and press "Check services" or "Hardware stats" on its dashboard (or right click
@@ -286,6 +308,7 @@ src/RemoteConnectionManager.Rdp    RdpSessionControl: the RDP ActiveX wrapped fo
 src/RemoteConnectionManager.KeyVault  Azure sign in (WAM broker), vault discovery, secrets / keys / certificates (no UI); the Key Vault credential plugin
 src/RemoteConnectionManager.Plugins   plugin contracts: IRcmPlugin, ICredentialProvider, IServerInspector, the registry and the service filter
 src/RemoteConnectionManager.Plugins.OnePassword   1Password credential plugin (drives op.exe)
+src/RemoteConnectionManager.Plugins.CredentialManager   Windows Credential Manager credential plugin (generic credentials, CredRead)
 src/RemoteConnectionManager.Plugins.ServerChecks  services and hardware over CIM (WinRM, then DCOM)
 src/RemoteConnectionManager.App    WPF shell: navigation tree, tabs, dashboard, editors, theme, Terminal/ (ConPTY stack copied from Drover)
 tests/                             xunit tests for Core, the Key Vault helpers and the plugins

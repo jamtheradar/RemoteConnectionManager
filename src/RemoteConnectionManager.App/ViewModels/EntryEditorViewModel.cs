@@ -73,7 +73,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
 
     // Sign in, gateway and credential protection (RDP and folder defaults)
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowVaultFields), nameof(ShowOnePasswordFields), nameof(ShowCredentialNote))]
+    [NotifyPropertyChangedFor(nameof(ShowVaultFields), nameof(ShowOnePasswordFields), nameof(ShowCredentialManagerFields), nameof(ShowCredentialNote))]
     private Choice<CredentialSource?> _selectedCredential = null!;
     [ObservableProperty] private string _credentialVault = string.Empty;
     [ObservableProperty] private string _credentialSecret = string.Empty;
@@ -81,6 +81,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
     [ObservableProperty] private string _onePasswordItem = string.Empty;
     [ObservableProperty] private string _onePasswordVault = string.Empty;
     [ObservableProperty] private string _onePasswordAccount = string.Empty;
+    [ObservableProperty] private string _credentialTarget = string.Empty;
     /// <summary>Comma separated service names or wildcards. Blank inherits.</summary>
     [ObservableProperty] private string _watchedServices = string.Empty;
     [ObservableProperty] private Choice<CredentialProtection?> _selectedProtection = null!;
@@ -169,6 +170,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         new("Windows: logged on user, or a prompt for the user name above", CredentialSource.Windows),
         new("Key Vault secret, read at connect time", CredentialSource.KeyVault),
         new("1Password item, read at connect time (you approve the unlock)", CredentialSource.OnePassword),
+        new("Windows Credential Manager, a generic credential read at connect time", CredentialSource.CredentialManager),
     ];
 
     /// <summary>Inherit, Windows, and the sources whose plugin is switched on (plus the current one, so it is never lost).</summary>
@@ -200,7 +202,18 @@ public sealed partial class EntryEditorViewModel : ObservableObject
 
     public bool ShowVaultFields => SelectedCredential?.Value == CredentialSource.KeyVault;
     public bool ShowOnePasswordFields => SelectedCredential?.Value == CredentialSource.OnePassword;
-    public bool ShowCredentialNote => ShowVaultFields || ShowOnePasswordFields;
+    public bool ShowCredentialManagerFields => SelectedCredential?.Value == CredentialSource.CredentialManager;
+    public bool ShowCredentialNote => ShowVaultFields || ShowOnePasswordFields || ShowCredentialManagerFields;
+
+    /// <summary>Generic credentials in the user's Credential Manager, offered in the credential name box. Read once, when first shown.</summary>
+    public IReadOnlyList<string> KnownCredentialTargets => _knownCredentialTargets ??= ReadCredentialTargets();
+    private IReadOnlyList<string>? _knownCredentialTargets;
+
+    internal static IReadOnlyList<string> ReadCredentialTargets()
+    {
+        try { return Plugins.CredentialManager.WindowsCredentialStore.ListGenericTargets(); }
+        catch (Exception) { return Array.Empty<string>(); }
+    }
 
     private EntryEditorViewModel()
     {
@@ -224,6 +237,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         OnePasswordItem = credential?.OnePasswordItem ?? string.Empty;
         OnePasswordVault = credential?.OnePasswordVault ?? string.Empty;
         OnePasswordAccount = credential?.OnePasswordAccount ?? string.Empty;
+        CredentialTarget = credential?.CredentialTarget ?? string.Empty;
         WatchedServices = watched is null ? string.Empty : string.Join(Environment.NewLine, watched);
         CredentialVault = credential?.VaultUri ?? string.Empty;
         CredentialSecret = credential?.SecretName ?? string.Empty;
@@ -243,6 +257,11 @@ public sealed partial class EntryEditorViewModel : ObservableObject
             OnePasswordItem = Blank(OnePasswordItem),
             OnePasswordVault = Blank(OnePasswordVault),
             OnePasswordAccount = Blank(OnePasswordAccount),
+        },
+        CredentialSource.CredentialManager => new CredentialReference
+        {
+            Source = CredentialSource.CredentialManager,
+            CredentialTarget = Blank(CredentialTarget),
         },
         _ => new CredentialReference
         {
@@ -377,6 +396,8 @@ public sealed partial class EntryEditorViewModel : ObservableObject
             OnePasswordReference.TryParse(BuildCredential()!, out var problem);
             if (problem is not null) { ValidationMessage = problem; return false; }
         }
+        if (ShowRdpFields && ShowCredentialManagerFields && Plugins.CredentialManager.CredentialManagerProvider.Problem(BuildCredential()!) is { } cmProblem)
+        { ValidationMessage = cmProblem; return false; }
         if (ShowRdpFields && ShowCredentialNote && SelectedProtection.Value == CredentialProtection.RemoteCredentialGuard)
         { ValidationMessage = "Remote Credential Guard signs in as the logged on user, so it cannot use a vault credential. Pick one or the other."; return false; }
         if (ShowRdpFields && !string.IsNullOrWhiteSpace(GatewayHost) && Uri.CheckHostName(GatewayHost.Trim().Split(':')[0]) == UriHostNameType.Unknown)

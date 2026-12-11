@@ -4,10 +4,13 @@
     <RootNamespace>RemoteConnectionManager.Data.SqlServer</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <!-- 6.x keeps Microsoft Entra authentication built in (7.x moved it to a separate package). -->
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.7" />
-    <!-- SqlClient 6.1.7 pulls 9.0.11, which has published advisories. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <!-- Since SqlClient 7.0, Microsoft Entra authentication (Active Directory Default and
+         Interactive, used by SqlConnectionFactory) lives in this package. Without it those
+         connections fail at runtime, not at build. Keep its version in step with SqlClient. -->
+    <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
+    <!-- Pinned above the version SqlClient pulls in, which has had published advisories. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RemoteConnectionManager.Data.SqlServer.Tests" />

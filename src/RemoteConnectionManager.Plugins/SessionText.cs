@@ -38,6 +38,12 @@ public static class SessionText
         string.Equals(s.UserName, userName, StringComparison.OrdinalIgnoreCase)
         && (s.Domain is null || domain is null || string.Equals(s.Domain, domain, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>"3 Dec 2026 04:12, up 7d 2h", or empty when the start time was not read.</summary>
+    public static string LastStarted(SessionReport report, DateTimeOffset now) =>
+        report.LastStarted is { } started
+            ? $"{started.ToString(started.Year == now.Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", CultureInfo.InvariantCulture)}, up {Span(now - started)}"
+            : string.Empty;
+
     public static string Span(TimeSpan span)
     {
         if (span < TimeSpan.Zero) span = TimeSpan.Zero;

@@ -166,6 +166,11 @@
                     <TextBox Grid.Row="6" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding OnePasswordAccount, UpdateSourceTrigger=PropertyChanged}"
                              Visibility="{Binding ShowOnePasswordFields, Converter={StaticResource BoolToVis}}"
                              ToolTip="Optional. Only when the 1Password app has more than one account: its sign in address (my.1password.com), email or id." />
+                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Credential name" Visibility="{Binding ShowCredentialManagerFields, Converter={StaticResource BoolToVis}}" />
+                    <ComboBox Grid.Row="4" Grid.Column="1" Margin="0,3" IsEditable="True" ItemsSource="{Binding KnownCredentialTargets}"
+                              Text="{Binding CredentialTarget, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding ShowCredentialManagerFields, Converter={StaticResource BoolToVis}}"
+                              AutomationProperties.Name="Credential Manager credential name"
+                              ToolTip="The Internet or network address of a generic credential in Credential Manager. Your generic credentials are listed. Its user name is used; if it has none, the user name above is. Windows credentials such as TERMSRV/host cannot be read by apps." />
 
                     <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Muted}" FontSize="11" Margin="0,0,0,4" TextWrapping="Wrap"
                                Visibility="{Binding ShowCredentialNote, Converter={StaticResource BoolToVis}}"
@@ -331,6 +336,11 @@
                     <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="1Password account" Visibility="{Binding ShowOnePasswordFields, Converter={StaticResource BoolToVis}}" />
                     <TextBox Grid.Row="6" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding OnePasswordAccount, UpdateSourceTrigger=PropertyChanged}"
                              Visibility="{Binding ShowOnePasswordFields, Converter={StaticResource BoolToVis}}" ToolTip="Optional. Only with more than one account in the 1Password app." />
+                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Credential name" Visibility="{Binding ShowCredentialManagerFields, Converter={StaticResource BoolToVis}}" />
+                    <ComboBox Grid.Row="4" Grid.Column="1" Margin="0,3" IsEditable="True" ItemsSource="{Binding KnownCredentialTargets}"
+                              Text="{Binding CredentialTarget, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding ShowCredentialManagerFields, Converter={StaticResource BoolToVis}}"
+                              AutomationProperties.Name="Send password Credential Manager credential name"
+                              ToolTip="The Internet or network address of a generic credential in Credential Manager. Its password is typed; its user name is used by Send user name." />
                     <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Muted}" FontSize="11" Margin="0,2,0,4" TextWrapping="Wrap"
                                Text="Nothing is stored: the terminal's Send password button reads it, types it at the prompt and forgets it. It is masked in the session log." />
                 </Grid>

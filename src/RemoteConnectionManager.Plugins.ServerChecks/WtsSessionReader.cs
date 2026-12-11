@@ -52,10 +52,11 @@ internal static class WtsSessionReader
                 ct.ThrowIfCancellationRequested();
                 if (ReadSession(server, id) is { } session) sessions.Add(session);
             }
+            ct.ThrowIfCancellationRequested();
             return new SessionReport(host, DateTimeOffset.Now, sessions
                 .OrderByDescending(s => s.IsActive)
                 .ThenBy(s => s.Account, StringComparer.OrdinalIgnoreCase)
-                .ToList());
+                .ToList(), ReadLastStarted(host));
         }
         finally
         {
@@ -90,6 +91,28 @@ internal static class WtsSessionReader
         finally
         {
             Native.WTSFreeMemory(buffer);
+        }
+    }
+
+    /// <summary>
+    /// When the host started, from the Server service's statistics (what net statistics server
+    /// shows as "Statistics since"). Same SMB connection and rights as the session read, so it
+    /// needs no WinRM. The Server service starts at boot, so this is the boot time unless someone
+    /// restarted that service since. Null when it cannot be read: the sessions still show.
+    /// </summary>
+    private static DateTimeOffset? ReadLastStarted(string host)
+    {
+        var server = host.StartsWith(@"\\", StringComparison.Ordinal) ? host : @"\\" + host;
+        if (Native.NetStatisticsGet(server, "LanmanServer", 0, 0, out var buffer) != 0) return null;
+        try
+        {
+            // STAT_SERVER_0 starts with sts0_start: seconds since 1970 UTC.
+            var start = (uint)Marshal.ReadInt32(buffer);
+            return start == 0 ? null : DateTimeOffset.FromUnixTimeSeconds(start).ToLocalTime();
+        }
+        finally
+        {
+            Native.NetApiBufferFree(buffer);
         }
     }
 
@@ -210,5 +233,11 @@ internal static class WtsSessionReader
 
         [DllImport("wtsapi32.dll")]
         public static extern void WTSFreeMemory(IntPtr pMemory);
+
+        [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
+        public static extern int NetStatisticsGet(string serverName, string service, int level, int options, out IntPtr buffer);
+
+        [DllImport("netapi32.dll")]
+        public static extern int NetApiBufferFree(IntPtr buffer);
     }
 }

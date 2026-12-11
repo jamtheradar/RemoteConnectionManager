@@ -9,6 +9,8 @@ public enum CredentialSource
     KeyVault,
     /// <summary>The password is a 1Password item, read through the 1Password CLI at connect time and never saved.</summary>
     OnePassword,
+    /// <summary>The password is a generic credential in the user's own Windows Credential Manager, read at connect time.</summary>
+    CredentialManager,
 }
 
 /// <summary>
@@ -31,6 +33,9 @@ public sealed class CredentialReference
     public string? OnePasswordItem { get; set; }
     /// <summary>1Password account (sign in address, email or id). Only needed with more than one account in the app.</summary>
     public string? OnePasswordAccount { get; set; }
+
+    /// <summary>Target name of a generic credential in Windows Credential Manager (its "Internet or network address").</summary>
+    public string? CredentialTarget { get; set; }
 
     public CredentialReference Clone() => (CredentialReference)MemberwiseClone();
 

@@ -17,10 +17,11 @@ public sealed partial class CredentialPickerViewModel : ObservableObject
         new("None: type it at the prompt", CredentialSource.Windows),
         new("Key Vault secret", CredentialSource.KeyVault),
         new("1Password item", CredentialSource.OnePassword),
+        new("Windows Credential Manager", CredentialSource.CredentialManager),
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowVaultFields), nameof(ShowOnePasswordFields), nameof(ShowNote))]
+    [NotifyPropertyChangedFor(nameof(ShowVaultFields), nameof(ShowOnePasswordFields), nameof(ShowCredentialManagerFields), nameof(ShowNote))]
     private Choice<CredentialSource?> _selected = AllChoices[0];
     [ObservableProperty] private string _vault = string.Empty;
     [ObservableProperty] private string _secret = string.Empty;
@@ -28,13 +29,19 @@ public sealed partial class CredentialPickerViewModel : ObservableObject
     [ObservableProperty] private string _onePasswordItem = string.Empty;
     [ObservableProperty] private string _onePasswordVault = string.Empty;
     [ObservableProperty] private string _onePasswordAccount = string.Empty;
+    [ObservableProperty] private string _credentialTarget = string.Empty;
 
     public IReadOnlyList<Choice<CredentialSource?>> Choices { get; private set; } = AllChoices;
     public IReadOnlyList<string> KnownVaults { get; set; } = Array.Empty<string>();
 
     public bool ShowVaultFields => Selected.Value == CredentialSource.KeyVault;
     public bool ShowOnePasswordFields => Selected.Value == CredentialSource.OnePassword;
-    public bool ShowNote => ShowVaultFields || ShowOnePasswordFields;
+    public bool ShowCredentialManagerFields => Selected.Value == CredentialSource.CredentialManager;
+    public bool ShowNote => ShowVaultFields || ShowOnePasswordFields || ShowCredentialManagerFields;
+
+    /// <summary>Generic credentials in the user's Credential Manager, offered in the credential name box.</summary>
+    public IReadOnlyList<string> KnownCredentialTargets => _knownCredentialTargets ??= EntryEditorViewModel.ReadCredentialTargets();
+    private IReadOnlyList<string>? _knownCredentialTargets;
 
     public void Load(CredentialReference? credential, IReadOnlyCollection<CredentialSource>? enabledSources)
     {
@@ -49,6 +56,7 @@ public sealed partial class CredentialPickerViewModel : ObservableObject
         OnePasswordItem = credential?.OnePasswordItem ?? string.Empty;
         OnePasswordVault = credential?.OnePasswordVault ?? string.Empty;
         OnePasswordAccount = credential?.OnePasswordAccount ?? string.Empty;
+        CredentialTarget = credential?.CredentialTarget ?? string.Empty;
     }
 
     public CredentialReference? Build() => Selected.Value switch
@@ -61,6 +69,11 @@ public sealed partial class CredentialPickerViewModel : ObservableObject
             OnePasswordItem = Blank(OnePasswordItem),
             OnePasswordVault = Blank(OnePasswordVault),
             OnePasswordAccount = Blank(OnePasswordAccount),
+        },
+        CredentialSource.CredentialManager => new CredentialReference
+        {
+            Source = CredentialSource.CredentialManager,
+            CredentialTarget = Blank(CredentialTarget),
         },
         _ => new CredentialReference
         {
@@ -84,6 +97,8 @@ public sealed partial class CredentialPickerViewModel : ObservableObject
             OnePasswordReference.TryParse(Build()!, out var problem);
             if (problem is not null) return $"Send password: {problem}";
         }
+        if (ShowCredentialManagerFields && Plugins.CredentialManager.CredentialManagerProvider.Problem(Build()!) is { } cmProblem)
+            return $"Send password: {cmProblem}";
         return null;
     }
 

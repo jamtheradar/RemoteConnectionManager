@@ -50,6 +50,8 @@ public sealed partial class DashboardTabViewModel : TabViewModelBase
     [ObservableProperty] private string _sessionsStatus = string.Empty;
     [ObservableProperty] private bool _sessionsFailed;
     [ObservableProperty] private IReadOnlyList<SessionRow> _sessions = Array.Empty<SessionRow>();
+    /// <summary>"3 Dec 04:12, up 7d 2h", read with the sessions; empty hides the line.</summary>
+    [ObservableProperty] private string _lastStartedText = string.Empty;
 
     public override bool CanClose => false;
 
@@ -321,6 +323,7 @@ public sealed partial class DashboardTabViewModel : TabViewModelBase
         IsCheckingSessions = true;
         SessionsFailed = false;
         Sessions = Array.Empty<SessionRow>();
+        LastStartedText = string.Empty;
         SessionsStatus = $"Checking who is signed in to {host}...";
         try
         {
@@ -353,6 +356,7 @@ public sealed partial class DashboardTabViewModel : TabViewModelBase
         Sessions = report.Sessions
             .Select(s => new SessionRow(s.Account, s.State, SessionText.Detail(s, now), s.IsActive, SessionText.IsCurrentUser(s, me, myDomain)))
             .ToArray();
+        LastStartedText = SessionText.LastStarted(report, now);
         SessionsFailed = false;
         SessionsStatus = $"{SessionText.Summary(report)}. Checked {report.ReadAt:HH:mm:ss}.";
     }

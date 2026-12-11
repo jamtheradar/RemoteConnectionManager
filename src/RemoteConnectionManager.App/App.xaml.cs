@@ -50,9 +50,11 @@ public partial class App : Application
                 // which ones the user switched off (read live from settings, so Settings applies at once).
                 services.AddSingleton<KeyVaultCredentialProvider>();
                 services.AddSingleton(new OnePasswordCredentialProvider(new OnePasswordCli(() => settings.OnePasswordCliPath)));
+                services.AddSingleton<RemoteConnectionManager.Plugins.CredentialManager.CredentialManagerProvider>();
                 services.AddSingleton<CimServerInspector>();
                 services.AddSingleton<IRcmPlugin>(sp => sp.GetRequiredService<KeyVaultCredentialProvider>());
                 services.AddSingleton<IRcmPlugin>(sp => sp.GetRequiredService<OnePasswordCredentialProvider>());
+                services.AddSingleton<IRcmPlugin>(sp => sp.GetRequiredService<RemoteConnectionManager.Plugins.CredentialManager.CredentialManagerProvider>());
                 services.AddSingleton<IRcmPlugin>(sp => sp.GetRequiredService<CimServerInspector>());
                 services.AddSingleton(sp => new PluginRegistry(sp.GetServices<IRcmPlugin>(), () => settings.DisabledPlugins));
 
