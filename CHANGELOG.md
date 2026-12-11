@@ -5,6 +5,15 @@ All notable changes to Remote Connection Manager are listed here. Each release o
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+### Added
+- Windows Credential Manager as a credential source for RDP sign in and the Send password. Pick "Windows Credential Manager" and give the name of a generic credential; the box lists your generic credentials. Only the name is stored, so a shared connections database can point everyone at the same name while each person keeps their own password. Windows credentials (the `TERMSRV/host` kind Remote Desktop saves) cannot be read by apps, and RCM says so if the name is one.
+- The dashboard's signed in sessions now show when the host last started and how long it has been up. It is read over the same connection as the sessions, so it needs no WinRM.
+
+### Changed
+- Moved to Microsoft.Data.SqlClient 8.0 for the shared database, with its separate Azure package for Entra sign in. Updated WebView2, MsRdpEx, ConPTY and other packages.
+
 ## [0.4.1] - 2026-11-25
 
 ### Fixed
@@ -110,7 +119,8 @@ The first release.
   - Installs for the current user or for all users.
   - Needs the .NET 10 Desktop Runtime (x64).
 
-[Unreleased]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.2.0...v0.3.0
