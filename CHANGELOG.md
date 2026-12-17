@@ -5,6 +5,8 @@ All notable changes to Remote Connection Manager are listed here. Each release o
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
 ### Added
 - Custom icons on entries, so a database server can look like a database. In the entry editor, pick one from the Icon list (server, database, firewall, switch, printer, mail and about 40 others), or leave it on the type's own icon. The tree and the entry's tabs show it, in the entry's icon colour, and the (RDP) style prefix still shows the type. It is saved with the entry, so everyone using the shared database or connections file sees it.
 - Folders can set an icon for everything in them, the same way as the icon colour: give a SQL folder the database icon and every entry in it, and in the folders inside it, shows a database. An entry's own icon wins, then the nearest folder's. The folder itself keeps the folder icon.
@@ -141,7 +143,8 @@ The first release.
   - Installs for the current user or for all users.
   - Needs the .NET 10 Desktop Runtime (x64).
 
-[Unreleased]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/jamtheradar/RemoteConnectionManager/compare/v0.4.0...v0.4.1
