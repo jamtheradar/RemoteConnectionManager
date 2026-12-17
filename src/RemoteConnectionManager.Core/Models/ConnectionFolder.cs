@@ -31,6 +31,8 @@ public sealed class ConnectionDefaults
     public bool? SessionLogging { get; set; }
     /// <summary>Icon colour ("#RRGGBB") for this folder and everything beneath it, for example red for production.</summary>
     public string? IconColour { get; set; }
+    /// <summary>Icon key from <see cref="EntryIcons"/> for the entries beneath this folder, for example "database". The folder itself keeps the folder icon.</summary>
+    public string? Icon { get; set; }
 
     [JsonIgnore]
     public bool IsEmpty =>
@@ -38,7 +40,7 @@ public sealed class ConnectionDefaults
         KeyboardPassThrough is null && RedirectClipboard is null && SmartSizing is null && IgnoreCertificateErrors is null &&
         Credential is null && CredentialProtection is null && GatewayHost is null && GatewayUsage is null &&
         WatchedServices is null && SshUserName is null && SshCredential is null && SessionLogging is null &&
-        IconColour is null;
+        IconColour is null && Icon is null;
 
     public ConnectionDefaults Clone()
     {

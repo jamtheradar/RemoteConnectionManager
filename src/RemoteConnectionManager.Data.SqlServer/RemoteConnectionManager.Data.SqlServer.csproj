@@ -10,7 +10,10 @@
          connections fail at runtime, not at build. Keep its version in step with SqlClient. -->
     <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
     <!-- Pinned above the version SqlClient pulls in, which has had published advisories. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
+    <!-- Pinned for CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, denial of service): Azure.Core through
+         SqlClient.Extensions.Azure pulls in 10.0.15. Drop the pin once those packages ask for 10.0.16 or later. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RemoteConnectionManager.Data.SqlServer.Tests" />

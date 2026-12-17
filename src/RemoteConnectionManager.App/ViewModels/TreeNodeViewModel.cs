@@ -25,7 +25,15 @@ public sealed partial class TreeNodeViewModel : ObservableObject
 
     public string DisplayName => Folder is not null ? Folder.Name : $"{Entry!.Prefix} {Entry.Name}";
 
-    public string Glyph => Folder is not null ? "\uE8D5" : GlyphFor(Entry!.Kind);
+    /// <summary>Folders keep the folder glyph; entries show their custom icon (their own or a folder's), else their type's.</summary>
+    public string Glyph => Folder is not null ? "\uE8D5" : Icon?.Glyph ?? GlyphFor(Entry!.Kind);
+
+    /// <summary>
+    /// The custom icon set here or on the nearest folder above, or null. On a folder it is the icon its
+    /// entries get, not the folder's own look.
+    /// </summary>
+    public EntryIcon? Icon =>
+        EntryIcons.Find(Folder is not null ? Folder.Defaults.Icon : Entry!.Icon) ?? Parent?.Icon;
 
     /// <summary>The tree glyph for an entry type. A null kind gives the folder glyph.</summary>
     public static string GlyphFor(ConnectionKind? kind) => kind is null

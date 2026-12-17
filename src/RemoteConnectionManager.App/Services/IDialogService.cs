@@ -18,15 +18,18 @@ public sealed class PersonalSignInEdit
     public bool SharedStore { get; init; }
 }
 
+/// <summary>What the folders above an entry or folder pass down: icon colour ("#RRGGBB") and icon key. Null parts are not set.</summary>
+public sealed record InheritedLook(string? Colour, string? Icon);
+
 /// <summary>Windows the view models need to open. Implemented by the App so view models stay testable.</summary>
 public interface IDialogService
 {
     /// <summary>Edits the entry in place. Returns false when the user cancels (the entry is left untouched).</summary>
     /// <param name="knownVaults">Vault addresses offered when choosing a Key Vault credential.</param>
-    /// <param name="inheritedColour">The icon colour the folders above pass down, so the editor can preview it.</param>
+    /// <param name="inherited">The icon colour and icon the folders above pass down, so the editor can preview them.</param>
     /// <param name="personal">The user's own sign in (RDP, SSH and telnet): in, their current one; out, what they saved. Null skips it.</param>
-    bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null);
-    bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null);
+    bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, InheritedLook? inherited = null, PersonalSignInEdit? personal = null);
+    bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, InheritedLook? inherited = null, PersonalSignInEdit? personal = null);
     bool EditSettings(AppSettings settings);
     /// <summary>The user's own watched services for an entry or folder. Null when cancelled.</summary>
     PersonalEntrySettings? EditPersonalWatchList(string targetName, IReadOnlyList<string> sharedList, PersonalEntrySettings current, bool followsUser);

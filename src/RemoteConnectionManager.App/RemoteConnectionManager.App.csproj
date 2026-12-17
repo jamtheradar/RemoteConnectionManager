@@ -27,8 +27,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Markdig" Version="1.6.0" />
     <!-- Website tabs. The Evergreen WebView2 runtime ships with Windows 11. -->
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Devolutions.MsRdpEx" Version="2026.11.12" />
     <!-- Terminals: the Windows Terminal WPF renderer (managed wrapper plus the native
          Microsoft.Terminal.Control.dll under runtimes/win-x64) and a current conpty.dll. -->

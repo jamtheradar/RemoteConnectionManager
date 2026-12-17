@@ -20,6 +20,15 @@ public abstract partial class TabViewModelBase : ObservableObject
         IconBrushKey = colour ?? _typeBrushKey;
     }
 
+    private string? _typeGlyph;
+
+    /// <summary>Shows the entry's custom icon glyph, or puts the type's glyph back when null.</summary>
+    public void SetIconGlyph(string? glyph)
+    {
+        _typeGlyph ??= Glyph;
+        Glyph = glyph ?? _typeGlyph;
+    }
+
     public virtual bool CanClose => true;
 
     /// <summary>The connections file entry this tab was opened from, for the tree's session dots. Null for the dashboard and quick connects.</summary>

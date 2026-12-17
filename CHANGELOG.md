@@ -5,6 +5,16 @@ All notable changes to Remote Connection Manager are listed here. Each release o
 
 ## [Unreleased]
 
+### Added
+- Custom icons on entries, so a database server can look like a database. In the entry editor, pick one from the Icon list (server, database, firewall, switch, printer, mail and about 40 others), or leave it on the type's own icon. The tree and the entry's tabs show it, in the entry's icon colour, and the (RDP) style prefix still shows the type. It is saved with the entry, so everyone using the shared database or connections file sees it.
+- Folders can set an icon for everything in them, the same way as the icon colour: give a SQL folder the database icon and every entry in it, and in the folders inside it, shows a database. An entry's own icon wins, then the nearest folder's. The folder itself keeps the folder icon.
+
+### Changed
+- Updated WebView2, Microsoft.Extensions.Hosting and the Key Vault keys package.
+
+### Security
+- Moved Microsoft.Bcl.Cryptography, which the shared database support pulls in, to 11.0.1 for CVE-2026-128145 (a .NET denial of service flaw), and System.Security.Cryptography.Pkcs to 11.0.1 with it.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added

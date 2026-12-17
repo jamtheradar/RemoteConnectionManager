@@ -23,6 +23,8 @@ public abstract class ConnectionEntry
     public bool Favourite { get; set; }
     /// <summary>Icon colour as "#RRGGBB". Null inherits from the folders above, then the type's own colour.</summary>
     public string? IconColour { get; set; }
+    /// <summary>Custom icon key from <see cref="EntryIcons"/>, for example "database". Null shows the type's icon. Not inherited.</summary>
+    public string? Icon { get; set; }
 
     [JsonIgnore]
     public abstract ConnectionKind Kind { get; }
@@ -41,6 +43,7 @@ public abstract class ConnectionEntry
         target.Tags = new List<string>(Tags);
         target.Favourite = Favourite;
         target.IconColour = IconColour;
+        target.Icon = Icon;
     }
 }
 

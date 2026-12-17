@@ -123,7 +123,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                 </Grid.RowDefinitions>
                 <TextBlock Style="{StaticResource Label}" Text="Name" />
                 <TextBox Grid.Column="1" Style="{StaticResource Field}" x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
@@ -153,11 +153,30 @@
                 <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" ToolTip="Comma separated"
                          Visibility="{Binding ShowTags, Converter={StaticResource BoolToVis}}" />
                 <CheckBox Grid.Row="3" Grid.Column="1" Content="Favourite" IsChecked="{Binding Favourite}" Margin="0,5" Visibility="{Binding ShowTags, Converter={StaticResource BoolToVis}}" />
-                <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Icon colour" />
+                <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Icon" />
                 <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,3">
                     <Border DockPanel.Dock="Left" Width="24" Height="24" Margin="0,0,8,0" BorderThickness="1" BorderBrush="{StaticResource Surface.InputBorder}"
                             Background="{StaticResource Surface.Input}" ToolTip="How the icon will look">
                         <TextBlock Style="{StaticResource Glyph}" Text="{Binding PreviewGlyph}" FontSize="14"
+                                   Foreground="{Binding IconColourPreview, Converter={StaticResource IconBrush}}" />
+                    </Border>
+                    <ComboBox ItemsSource="{Binding IconChoices}" SelectedItem="{Binding SelectedIcon}" AutomationProperties.Name="Icon"
+                              MaxDropDownHeight="420" ToolTip="For example a database icon for a SQL server. On a folder, the icon for the entries in it. The (RDP) style prefix in the tree still shows the type.">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="{Binding Glyph}" FontSize="14" Width="18" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </DockPanel>
+                <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Icon colour" />
+                <DockPanel Grid.Row="5" Grid.Column="1" Margin="0,3">
+                    <Border DockPanel.Dock="Left" Width="24" Height="24" Margin="0,0,8,0" BorderThickness="1" BorderBrush="{StaticResource Surface.InputBorder}"
+                            Background="{StaticResource Surface.Input}" ToolTip="How the icon will look">
+                        <TextBlock Style="{StaticResource Glyph}" Text="{Binding ColourPreviewGlyph}" FontSize="14"
                                    Foreground="{Binding IconColourPreview, Converter={StaticResource IconBrush}}" />
                     </Border>
                     <TextBox DockPanel.Dock="Right" Width="90" Margin="8,0,0,0" Text="{Binding IconColour, UpdateSourceTrigger=PropertyChanged}"
@@ -175,9 +194,9 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </DockPanel>
-                <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"
+                <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"
                            Visibility="{Binding IsFolder, Converter={StaticResource BoolToVis}}"
-                           Text="Everything in this folder takes this colour unless it sets its own, for example red for production." />
+                           Text="Everything in this folder takes this icon and colour unless it sets its own, for example a database icon for SQL servers, or red for production. The folder keeps the folder icon." />
             </Grid>
 
             <!-- RDP / folder defaults -->

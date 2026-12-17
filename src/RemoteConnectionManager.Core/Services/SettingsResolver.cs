@@ -178,6 +178,21 @@ public static class SettingsResolver
         return null;
     }
 
+    /// <summary>
+    /// The custom icon for an entry: its own, then the nearest folder with one (chain is outermost first).
+    /// Null means use the type's icon. Keys this version does not know are skipped, as if not set.
+    /// </summary>
+    public static EntryIcon? ResolveIcon(ConnectionEntry entry, IReadOnlyList<ConnectionFolder> chain) =>
+        EntryIcons.Find(entry.Icon) ?? ResolveIcon(chain);
+
+    /// <summary>The icon a folder chain passes down: the innermost folder with one set wins.</summary>
+    public static EntryIcon? ResolveIcon(IReadOnlyList<ConnectionFolder> chain)
+    {
+        for (var i = chain.Count - 1; i >= 0; i--)
+            if (EntryIcons.Find(chain[i].Defaults.Icon) is { } icon) return icon;
+        return null;
+    }
+
     public static EffectiveRdpSettings Resolve(ConnectionsDocument document, RdpConnection entry, Func<Guid, PersonalEntrySettings?>? personal = null) =>
         Resolve(entry, document.ChainFor(entry), document.Defaults, personal);
 

@@ -228,14 +228,21 @@ public sealed partial class ShellViewModel : ObservableObject
         ? (p.ReplaceSharedWatchList ? "only: " : "plus: ") + string.Join(", ", p.WatchedServices ?? [])
         : null;
 
-    /// <summary>Gives each open session tab its entry's icon colour, so an edit recolours tabs already open.</summary>
+    /// <summary>Gives each open session tab its entry's icon and icon colour, so an edit restyles tabs already open.</summary>
     private void RefreshTabColours()
     {
         if (!Tabs.Any(t => t.EntryId is not null)) return;
-        var colours = Document.AllEntries().ToDictionary(e => e.Entry.Id, e => SettingsResolver.ResolveIconColour(e.Entry, e.Chain));
+        var entries = Document.AllEntries().ToDictionary(e => e.Entry.Id);
         foreach (var tab in Tabs)
-            if (tab.EntryId is { } id && colours.TryGetValue(id, out var colour))
-                tab.SetIconColour(colour);
+            if (tab.EntryId is { } id && entries.TryGetValue(id, out var found))
+                ApplyEntryLook(tab, found.Entry, found.Chain);
+    }
+
+    /// <summary>The entry's icon colour (its own or a folder's) and custom icon on its tab.</summary>
+    private void ApplyEntryLook(TabViewModelBase tab, ConnectionEntry entry, IReadOnlyList<ConnectionFolder>? chain = null)
+    {
+        tab.SetIconColour(SettingsResolver.ResolveIconColour(entry, chain ?? Document.ChainFor(entry)));
+        tab.SetIconGlyph(SettingsResolver.ResolveIcon(entry, chain ?? Document.ChainFor(entry))?.Glyph);
     }
 
     private void RebuildTree(Guid? reselect = null)
@@ -494,7 +501,7 @@ public sealed partial class ShellViewModel : ObservableObject
         var tab = new RdpSessionTabViewModel(rdp, settings, _log, _credentials, _sessionWindows);
         tab.StateChanged += (_, _) => UpdateOpenSessionCounts();
         tab.CloseRequested += (_, _) => CloseTab(tab);
-        tab.SetIconColour(SettingsResolver.ResolveIconColour(rdp, Document.ChainFor(rdp)));
+        ApplyEntryLook(tab, rdp);
         Tabs.Add(tab);
         SelectedTab = tab;
         UpdateOpenSessionCounts();
@@ -590,7 +597,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         var tab = new TerminalSessionTabViewModel(entry, spec, _log, _sessionLogs, _credentials, _dialogs);
         tab.StateChanged += (_, _) => UpdateOpenSessionCounts();
-        tab.SetIconColour(SettingsResolver.ResolveIconColour(entry, Document.ChainFor(entry)));
+        ApplyEntryLook(tab, entry);
         Tabs.Add(tab);
         SelectedTab = tab;
         UpdateOpenSessionCounts();
@@ -628,7 +635,7 @@ public sealed partial class ShellViewModel : ObservableObject
             return;
         }
         var tab = new WebSessionTabViewModel(web, uri, _log);
-        tab.SetIconColour(SettingsResolver.ResolveIconColour(web, Document.ChainFor(web)));
+        ApplyEntryLook(tab, web);
         Tabs.Add(tab);
         SelectedTab = tab;
         UpdateOpenSessionCounts();
@@ -714,6 +721,7 @@ public sealed partial class ShellViewModel : ObservableObject
             return;
         }
         var tab = new KeyVaultTabViewModel(vaultUri, tenantId, title, entry, _azure, _clipboard, _dialogs, _log);
+        if (entry is not null) ApplyEntryLook(tab, entry);
         Tabs.Add(tab);
         SelectedTab = tab;
         UpdateOpenSessionCounts();
@@ -762,7 +770,7 @@ public sealed partial class ShellViewModel : ObservableObject
             return;
         }
         var tab = new WebAppTabViewModel(id, tenantId, title, entry, this, _azure, _clipboard, _dialogs, _log);
-        if (entry is not null) tab.SetIconColour(SettingsResolver.ResolveIconColour(entry, Document.ChainFor(entry)));
+        if (entry is not null) ApplyEntryLook(tab, entry);
         Tabs.Add(tab);
         SelectedTab = tab;
         UpdateOpenSessionCounts();
@@ -811,7 +819,7 @@ public sealed partial class ShellViewModel : ObservableObject
             return;
         }
         var tab = new StorageTabViewModel(id, tenantId, title, container, entry, this, _azure, _clipboard, _dialogs, _log);
-        if (entry is not null) tab.SetIconColour(SettingsResolver.ResolveIconColour(entry, Document.ChainFor(entry)));
+        if (entry is not null) ApplyEntryLook(tab, entry);
         Tabs.Add(tab);
         SelectedTab = tab;
         UpdateOpenSessionCounts();
@@ -892,7 +900,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         var folder = new ConnectionFolder { Name = "New folder" };
         var personal = PersonalEditFor(folder, canEditShared: true);
-        if (!_dialogs.EditFolder(folder, isNew: true, KnownVaults(), ColourForNew(), personal)) return;
+        if (!_dialogs.EditFolder(folder, isNew: true, KnownVaults(), LookForNew(), personal)) return;
         var parent = TargetFolderForNew();
         if (parent is null) Document.Folders.Add(folder); else parent.Folders.Add(folder);
         SaveDocument(folder.Id);
@@ -926,7 +934,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private void NewEntry(ConnectionEntry entry)
     {
         var personal = PersonalEditFor(entry, canEditShared: true);
-        if (!_dialogs.EditEntry(entry, isNew: true, KnownVaults(), ColourForNew(), personal)) return;
+        if (!_dialogs.EditEntry(entry, isNew: true, KnownVaults(), LookForNew(), personal)) return;
         var parent = TargetFolderForNew();
         if (parent is null) Document.Connections.Add(entry); else parent.Connections.Add(entry);
         SaveDocument(entry.Id);
@@ -977,7 +985,10 @@ public sealed partial class ShellViewModel : ObservableObject
     private bool CanAddHere() => CanChange(TargetFolderForNew());
 
     /// <summary>The icon colour a new item inherits from the folder it lands in.</summary>
-    private string? ColourForNew() => SelectedNode is { IsFolder: true } ? SelectedNode.IconColour : SelectedNode?.Parent?.IconColour;
+    /// <summary>What the folders above a new item pass down: the selected folder, or the selected entry's folder.</summary>
+    private InheritedLook? LookForNew() => LookOf(SelectedNode is { IsFolder: true } ? SelectedNode : SelectedNode?.Parent);
+
+    private static InheritedLook? LookOf(TreeNodeViewModel? folder) => folder is null ? null : new InheritedLook(folder.IconColour, folder.Icon?.Key);
 
     [RelayCommand(CanExecute = nameof(CanEditSelected))]
     private void Edit()
@@ -988,7 +999,7 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             var canEditFolder = CanChange(folder);
             var folderPersonal = PersonalEditFor(folder, canEditFolder);
-            if (!_dialogs.EditFolder(folder, isNew: false, KnownVaults(), SelectedNode.Parent?.IconColour, folderPersonal)) return;
+            if (!_dialogs.EditFolder(folder, isNew: false, KnownVaults(), LookOf(SelectedNode.Parent), folderPersonal)) return;
             if (canEditFolder) SaveDocument(folder.Id);
             SavePersonalSignIn(folder.Id, folder.Name, folderPersonal);
             return;
@@ -997,7 +1008,7 @@ public sealed partial class ShellViewModel : ObservableObject
         var entry = SelectedNode.Entry!;
         var canEditShared = CanChange(ParentOfSelected);
         var personal = PersonalEditFor(entry, canEditShared);
-        if (!_dialogs.EditEntry(entry, isNew: false, KnownVaults(), SelectedNode.Parent?.IconColour, personal)) return;
+        if (!_dialogs.EditEntry(entry, isNew: false, KnownVaults(), LookOf(SelectedNode.Parent), personal)) return;
         if (canEditShared) SaveDocument(entry.Id);
         SavePersonalSignIn(entry.Id, entry.Name, personal);
     }

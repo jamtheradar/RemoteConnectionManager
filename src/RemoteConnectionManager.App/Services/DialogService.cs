@@ -20,12 +20,13 @@ public sealed class DialogService : IDialogService
 
     private IReadOnlyCollection<CredentialSource> EnabledSources() => _plugins.CredentialProviders.Select(p => p.Source).ToList();
 
-    public bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null)
+    public bool EditEntry(ConnectionEntry entry, bool isNew, IReadOnlyList<string> knownVaults, InheritedLook? inherited = null, PersonalSignInEdit? personal = null)
     {
         var canEditShared = personal?.CanEditShared ?? true;
         var vm = EntryEditorViewModel.ForEntry(entry, isNew, EnabledSources(), personal?.SignIn, canEditShared, personal?.SharedStore ?? false);
         vm.KnownVaults = knownVaults;
-        vm.InheritedColour = inheritedColour;
+        vm.InheritedColour = inherited?.Colour;
+        vm.InheritedIcon = inherited?.Icon;
         if (!canEditShared) vm.MarkViewOnly(entry.Name);
         var window = new EntryEditorWindow { DataContext = vm, Owner = Owner };
         if (window.ShowDialog() != true) return false;
@@ -34,12 +35,13 @@ public sealed class DialogService : IDialogService
         return true;
     }
 
-    public bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, string? inheritedColour = null, PersonalSignInEdit? personal = null)
+    public bool EditFolder(ConnectionFolder folder, bool isNew, IReadOnlyList<string> knownVaults, InheritedLook? inherited = null, PersonalSignInEdit? personal = null)
     {
         var canEditShared = personal?.CanEditShared ?? true;
         var vm = EntryEditorViewModel.ForFolder(folder, isNew, EnabledSources(), personal?.SignIn, personal?.SshSignIn, canEditShared, personal?.SharedStore ?? false);
         vm.KnownVaults = knownVaults;
-        vm.InheritedColour = inheritedColour;
+        vm.InheritedColour = inherited?.Colour;
+        vm.InheritedIcon = inherited?.Icon;
         if (!canEditShared) vm.MarkViewOnly(folder.Name);
         var window = new EntryEditorWindow { DataContext = vm, Owner = Owner };
         if (window.ShowDialog() != true) return false;

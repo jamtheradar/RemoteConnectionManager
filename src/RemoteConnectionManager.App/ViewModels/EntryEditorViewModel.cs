@@ -5,6 +5,12 @@ using RemoteConnectionManager.Plugins.OnePassword;
 
 namespace RemoteConnectionManager.App.ViewModels;
 
+/// <summary>An icon picker option. A null key means the entry type's own icon.</summary>
+public sealed record IconChoice(string Label, string? Key, string Glyph)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>A combo box option. A null value means "inherit".</summary>
 public sealed record Choice<T>(string Label, T Value)
 {
@@ -44,8 +50,62 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         set { if (value is not null) IconColour = value.Value ?? string.Empty; }
     }
 
-    /// <summary>The entry's tree glyph, shown in the colour swatch.</summary>
-    public string PreviewGlyph { get; private init; } = TreeNodeViewModel.GlyphFor(null);
+    /// <summary>
+    /// Custom icon key from EntryIcons. Blank inherits from the folders above, then the type's icon.
+    /// On a folder it is the icon for the entries beneath it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedIcon), nameof(PreviewGlyph), nameof(ColourPreviewGlyph))]
+    private string _iconKey = string.Empty;
+
+    /// <summary>Inherit (or the type's own icon when nothing is inherited), then the catalogue.</summary>
+    public IReadOnlyList<IconChoice> IconChoices => _iconChoices ??= BuildIconChoices();
+    private IReadOnlyList<IconChoice>? _iconChoices;
+
+    private IReadOnlyList<IconChoice> BuildIconChoices()
+    {
+        var first = _inheritedIcon is { } inherited
+            ? new IconChoice($"Inherit: {inherited.Label} (from folder)", null, inherited.Glyph)
+            : IsFolder
+                ? new IconChoice("None (entries show their type's icon)", null, TypeGlyph)
+                : new IconChoice($"{TypeLabel} (type default)", null, TypeGlyph);
+        return new[] { first }.Concat(EntryIcons.All.Select(i => new IconChoice(i.Label, i.Key, i.Glyph))).ToList();
+    }
+
+    public IconChoice? SelectedIcon
+    {
+        // An icon key this version does not know (saved by a newer RCM) shows no selection and is kept on save.
+        get => IconChoices.FirstOrDefault(c => string.Equals(c.Key ?? string.Empty, IconKey.Trim(), StringComparison.OrdinalIgnoreCase));
+        set { if (value is not null) IconKey = value.Key ?? string.Empty; }
+    }
+
+    /// <summary>The icon key the folders above pass down, or null. Only used for the preview and the Inherit choice.</summary>
+    public string? InheritedIcon
+    {
+        get => _inheritedIcon?.Key;
+        set
+        {
+            _inheritedIcon = EntryIcons.Find(value);
+            _iconChoices = null;
+            OnPropertyChanged(nameof(IconChoices));
+            OnPropertyChanged(nameof(SelectedIcon));
+            OnPropertyChanged(nameof(PreviewGlyph));
+            OnPropertyChanged(nameof(ColourPreviewGlyph));
+        }
+    }
+    private EntryIcon? _inheritedIcon;
+
+    /// <summary>The type's glyph (the folder glyph for a folder): what shows with no custom icon.</summary>
+    private string TypeGlyph { get; init; } = TreeNodeViewModel.GlyphFor(null);
+
+    /// <summary>The type's short name, for example "RDP".</summary>
+    private string TypeLabel { get; init; } = "Folder";
+
+    /// <summary>The icon swatch: the icon chosen here, else the inherited one, else the type's. For a folder, what its entries get.</summary>
+    public string PreviewGlyph => EntryIcons.Find(IconKey)?.Glyph ?? _inheritedIcon?.Glyph ?? TypeGlyph;
+
+    /// <summary>The colour swatch: the entry's icon, but a folder keeps the folder glyph.</summary>
+    public string ColourPreviewGlyph => IsFolder ? TypeGlyph : PreviewGlyph;
 
     private string TypeBrushKey { get; init; } = TreeNodeViewModel.TypeBrushKeyFor(null);
 
@@ -377,6 +437,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         vm.SshCredential.Load(d.SshCredential, enabledSources);
         vm.SessionLogging = d.SessionLogging;
         vm.IconColour = d.IconColour ?? string.Empty;
+        vm.IconKey = d.Icon ?? string.Empty;
         vm.MySignIn = new PersonalSignInViewModel(isRdp: true, onFolder: true);
         vm.MySignIn.Load(personalSignIn, enabledSources);
         vm.AttachPersonal(vm.MySignIn, nameof(SharedSignInNote));
@@ -411,7 +472,9 @@ public sealed partial class EntryEditorViewModel : ObservableObject
             Tags = string.Join(", ", entry.Tags),
             Favourite = entry.Favourite,
             IconColour = entry.IconColour ?? string.Empty,
-            PreviewGlyph = TreeNodeViewModel.GlyphFor(entry.Kind),
+            IconKey = entry.Icon ?? string.Empty,
+            TypeGlyph = TreeNodeViewModel.GlyphFor(entry.Kind),
+            TypeLabel = entry.Prefix.Trim('(', ')'),
             TypeBrushKey = TreeNodeViewModel.TypeBrushKeyFor(entry.Kind),
         };
         switch (entry)
@@ -560,6 +623,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         folder.Defaults.SshCredential = SshCredential.Build();
         folder.Defaults.SessionLogging = SessionLogging;
         folder.Defaults.IconColour = IconColours.Normalise(IconColour);
+        folder.Defaults.Icon = EntryIcons.Find(IconKey)?.Key ?? Blank(IconKey);
     }
 
     public void ApplyTo(ConnectionEntry entry)
@@ -568,6 +632,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         entry.Description = Blank(Description);
         entry.Favourite = Favourite;
         entry.IconColour = IconColours.Normalise(IconColour);
+        entry.Icon = EntryIcons.Find(IconKey)?.Key ?? Blank(IconKey);
         entry.Tags = Tags.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         switch (entry)
         {
